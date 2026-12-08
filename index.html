@@ -144,7 +144,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
    </div>
    <div>
     <label for="q">場所（例：新潟県新潟市、上越市大手町）</label>
-    <div class="row"><input type="text" id="q" value="新潟県新潟市"><button class="pri" type="submit">判定</button><button type="button" id="mapbtn">地図</button></div>
+    <div class="row"><input type="text" id="q" value="" placeholder="地名を入力"><button class="pri" type="submit">判定</button><button type="button" id="mapbtn">地図</button></div>
    </div>
   </form>
   <div id="map"></div>
@@ -160,7 +160,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <h2>高度別の風（選択中の時刻）</h2>
     <div class="altbox">
      <label for="alt">飛行高度（地上から）</label>
-     <div class="alt"><input type="range" id="alt" min="10" max="150" step="10" value="60"><b id="altv">60 m</b></div>
+     <div class="alt"><input type="range" id="alt" min="10" max="150" step="10" value="100"><b id="altv">100 m</b></div>
     </div>
     <div id="prof"></div>
     <div class="drone"><div class="dfig" id="dfig"></div><p class="dcap" id="dcap"></p></div>
@@ -181,7 +181,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   <details>
    <summary>機種の仕様（判定に使う値）</summary>
    <div class="scroll"><table id="spec"></table></div>
-   <p class="note">メーカー公表値・販売店情報をもとにした値です。最大風圧抵抗は離着陸時の値で、IP等級は経年で低下することがあります。運用前に最新の公式仕様をご確認ください。</p>
+   <p class="note">メーカー公表値・販売店情報をもとにした値です。最大風圧抵抗は離着陸時の値で、IP等級は経年で低下することがあります。運用前に最新の公式仕様をご確認ください。Matrice 300 / 350 RTK は、2機種のうち厳しいほうの値（防水 IP45、風 12 m/s）で判定します。</p>
   </details>
 
   <p class="foot" style="margin-top:20px">判定は目安です。飛行の可否は、現地の実測風速と操縦者の判断、許可・承認の条件にしたがってください。<br>
@@ -197,7 +197,7 @@ const MODELS=[
  {id:'m400',name:'Matrice 400',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
  {id:'m4td',name:'Matrice 4D / 4TD（ドック）',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
  {id:'m4t',name:'Matrice 4E / 4T',ip:'',wind:12,tmin:-10,tmax:40,grp:'現行'},
- {id:'m350',name:'Matrice 350 RTK',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'旧機種'},
+ {id:'m350',name:'Matrice 300 / 350 RTK',ip:'IP45',wind:12,tmin:-20,tmax:50,grp:'旧機種'},
  {id:'m30',name:'Matrice 30 / 30T',ip:'IP55',wind:15,tmin:-20,tmax:50,grp:'旧機種'},
  {id:'m3e',name:'Mavic 3 Enterprise / 3T',ip:'',wind:12,tmin:-10,tmax:40,grp:'旧機種'}
 ];
@@ -211,23 +211,24 @@ const WD=['日','月','火','水','木','金','土'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const INTRO=t=>`<p class="note" style="margin:0;font-size:15px">${t}</p>`;
 
-let st={q:'新潟県新潟市',model:'m4t',alt:60,lat:null,lon:null,place:''};
+let st={q:'',model:'',alt:100,lat:null,lon:null,place:''};
 try{const s=JSON.parse(localStorage.getItem('dronego')||'null');if(s){delete s.th;st={...st,...s}}}catch(e){}
-st.alt=Math.min(150,Math.max(10,Math.round((+st.alt||60)/10)*10));
+st.alt=Math.min(150,Math.max(10,Math.round((+st.alt||100)/10)*10));
 const save=()=>{try{localStorage.setItem('dronego',JSON.stringify(st))}catch(e){}};
 
 let W=null,sel=-1,map=null,mk=null;
 
-$('model').innerHTML=['現行','旧機種'].map(g=>`<optgroup label="${g}">`+MODELS.filter(m=>m.grp===g).map(m=>`<option value="${m.id}">${m.name}${m.ip?'（'+m.ip+'）':'（防水なし）'}</option>`).join('')+'</optgroup>').join('');
+$('model').innerHTML='<option value="" disabled>機種を選んでください</option>'+MODELS.map(m=>`<option value="${m.id}">${m.name}${m.ip?'（'+m.ip+'）':'（防水なし）'}</option>`).join('');
 $('spec').innerHTML='<tr><th>機種</th><th>防水防塵</th><th>最大風圧抵抗</th><th>動作温度</th><th>区分</th></tr>'+MODELS.map(m=>`<tr><td>${m.name}</td><td>${m.ip||'なし'}</td><td class="n">${m.wind} m/s</td><td class="n">${m.tmin}〜${m.tmax}℃</td><td>${m.grp}</td></tr>`).join('');
 
 $('crit').innerHTML='<tr><th>項目</th><th>注意</th><th>中止</th></tr>'+[
  ['平均風速（飛行高度）',`${DEF.wc} m/s 以上`,`${DEF.ws} m/s 以上`],
  ['瞬間風速（飛行高度）',`${DEF.gc} m/s 以上`,`${DEF.gs} m/s 以上（機体の最大風圧抵抗まで）`],
  ['雨・雪（防水なし機）','—','降水・降雪あり'],
- ['雨（IP55機）',`${DEF.rs} mm/h 未満`,`${DEF.rs} mm/h 以上`],
- ['雪（IP55機）','1 cm/h 未満','1 cm/h 以上'],
+ ['雨（防水機 IP45・IP55）',`${DEF.rs} mm/h 未満`,`${DEF.rs} mm/h 以上`],
+ ['雪（防水機 IP45・IP55）','1 cm/h 未満','1 cm/h 以上'],
  ['気温','5℃未満、または上限の5℃手前','機体の動作温度の範囲外'],
  ['着氷','気温2℃以下で降水あり','—'],
  ['視程','3 km 未満','1 km 未満'],
@@ -351,6 +352,7 @@ function drawDrone(j,m){
 
 function render(){
  if(!W)return;
+ if(!MODELS.some(x=>x.id===st.model)){$('verdict').innerHTML=INTRO('機種を選ぶと、ここに判定結果が出ます');return}
  const H=W.hourly,ni=nowIdx(),m=model();
  const all=H.time.map((_,i)=>judge(i));
  if(sel<0){sel=Math.max(ni,0);while(sel<all.length-1&&all[sel].night)sel++}
@@ -394,7 +396,8 @@ async function fetchWx(){
  if(mk)mk.setLatLng([st.lat,st.lon]);}
 
 async function search(){
- const q=$('q').value.trim();if(!q){say('場所を入力してください',1);return}
+ if(!st.model){say('機種を選んでください',1);$('model').focus();return}
+ const q=$('q').value.trim();if(!q){say('場所を入力してください',1);$('q').focus();return}
  say('場所を検索中…');
  try{
   const r=await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(q));
@@ -440,7 +443,8 @@ $('model').addEventListener('change',e=>{st.model=e.target.value;save();render()
 $('alt').addEventListener('input',e=>{st.alt=+e.target.value;$('altv').textContent=st.alt+' m';save();render()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('.cell');if(b){sel=+b.dataset.i;render();$('verdict').scrollIntoView({block:'nearest',behavior:'smooth'})}});
 
-if(st.lat!=null){fetchWx().catch(e=>say('通信エラー：'+e.message,1))}else search();
+if(st.lat!=null){fetchWx().catch(e=>say('通信エラー：'+e.message,1))}
+else{$('verdict').innerHTML=INTRO('機種と場所を入れて「判定」を押すと、ここに判定結果が出ます')}
 }
 </script>
 </body>
