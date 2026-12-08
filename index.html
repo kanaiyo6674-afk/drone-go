@@ -38,6 +38,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,.cell:focus-visibl
 button{font:500 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--bd);background:var(--btn);color:var(--ink);cursor:pointer;white-space:nowrap}
 button.pri{background:var(--cy);border-color:var(--cy);color:var(--onCy);font-weight:700}
 button:hover{filter:brightness(1.15)}
+button.go{width:100%;min-height:50px;font-size:17px;letter-spacing:.2em;margin-top:4px}
 .alt{display:flex;align-items:center;gap:12px}
 .alt input{flex:1;accent-color:var(--cy);height:44px}
 .alt b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap;min-width:4.2em;text-align:right}
@@ -144,8 +145,9 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
    </div>
    <div>
     <label for="q">場所（例：新潟県新潟市、上越市大手町）</label>
-    <div class="row"><input type="text" id="q" value="" placeholder="地名を入力"><button class="pri" type="submit">判定</button><button type="button" id="mapbtn">地図</button></div>
+    <div class="row"><input type="text" id="q" value="" placeholder="地名を入力"><button type="button" id="mapbtn">地図</button></div>
    </div>
+   <button class="pri go" type="submit">判定</button>
   </form>
   <div id="map"></div>
   <div class="msgrow"><div class="msg" id="msg"></div></div>
