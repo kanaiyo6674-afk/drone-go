@@ -402,6 +402,8 @@ async function fetchWx(){
 async function search(){
  if(!st.model){say('機種を選んでください',1);$('model').focus();return}
  const q=$('q').value.trim();if(!q){say('場所を入力してください',1);$('q').focus();return}
+ // 地図でクリックして入った地名のままなら、検索し直さずクリックした地点で判定する
+ if(q===st.q&&st.lat!=null){try{await fetchWx()}catch(e){say('通信エラー：'+e.message,1)}return}
  say('場所を検索中…');
  try{
   const r=await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(q));
@@ -412,6 +414,17 @@ async function search(){
   if(map)map.setView([lat,lon],13);
   await fetchWx();
  }catch(e){say('通信エラー：'+e.message,1)}
+}
+
+// 市区町村コード → 「新潟県新潟市中央区」（国土地理院の市区町村一覧を初回だけ読む）
+let MUNI=null;
+async function muniName(cd){
+ if(cd==null)return '';
+ if(!MUNI){
+  const t=await (await fetch('https://maps.gsi.go.jp/js/muni.js')).text();MUNI={};
+  for(const m of t.matchAll(/\["(\d+)"\]\s*=\s*'([^']*)'/g)){const p=m[2].split(',');MUNI[+m[1]]=p[1]+p[3].replace(/[\s　]/g,'')}
+ }
+ return MUNI[+cd]||'';
 }
 
 function openMap(){
@@ -433,9 +446,16 @@ function openMap(){
   mk=L.circleMarker(c,{radius:9,color:'#fff',weight:3,fillColor:'#e8452c',fillOpacity:1}).addTo(map);
   map.on('click',async e=>{
    const {lat,lng}=e.latlng;mk.setLatLng([lat,lng]);
-   let nm='地図で指定した地点';
-   try{const r=await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`);const j=await r.json();if(j.results?.lv01Nm&&j.results.lv01Nm!=='−')nm=j.results.lv01Nm+'付近（地図で指定）'}catch(_){}
-   Object.assign(st,{lat,lon:lng,place:nm});save();
+   // クリックした地点の地名を「場所」欄に自動で入れる（例：新潟県新潟市中央区近江一丁目）
+   let nm='';
+   try{
+    const r=await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`);const j=(await r.json()).results||{};
+    const town=j.lv01Nm&&j.lv01Nm!=='−'?j.lv01Nm:'';
+    nm=(await muniName(j.muniCd))+town;
+   }catch(_){}
+   const q=nm||`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+   $('q').value=q;
+   Object.assign(st,{q,lat,lon:lng,place:(nm?nm+'付近':'地図で指定した地点')+'（地図で指定）'});save();
    try{await fetchWx()}catch(err){say('通信エラー：'+err.message,1)}
   });
  }
