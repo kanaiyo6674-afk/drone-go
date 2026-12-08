@@ -42,7 +42,7 @@ button.go{width:100%;min-height:50px;font-size:17px;letter-spacing:.2em;margin-t
 .alt{display:flex;align-items:center;gap:12px}
 .alt input{flex:1;accent-color:var(--cy);height:44px}
 .alt b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap;min-width:4.2em;text-align:right}
-#map{height:300px;border-radius:10px;margin-top:14px;display:none;border:1px solid var(--line)}
+#map{height:300px;border-radius:10px;display:none;border:1px solid var(--line)}
 #map.on{display:block}
 .msg{font-size:14px;color:var(--mut);min-height:1.4em;flex:1 1 20em}
 .msgrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
@@ -147,9 +147,9 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <label for="q">場所（例：新潟県新潟市、上越市大手町）</label>
     <div class="row"><input type="text" id="q" value="" placeholder="地名を入力"><button type="button" id="mapbtn">地図</button></div>
    </div>
+   <div id="map"></div>
    <button class="pri go" type="submit">判定</button>
   </form>
-  <div id="map"></div>
   <div class="msgrow"><div class="msg" id="msg"></div></div>
  </div>
 </header>
