@@ -181,7 +181,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   <details>
    <summary>機種の仕様（判定に使う値）</summary>
    <div class="scroll"><table id="spec"></table></div>
-   <p class="note">メーカー公表値・販売店情報をもとにした値です。最大風圧抵抗は離着陸時の値で、IP等級は経年で低下することがあります。運用前に最新の公式仕様をご確認ください。Matrice 300 / 350 RTK は、2機種のうち厳しいほうの値（防水 IP45、風 12 m/s）で判定します。</p>
+   <p class="note">メーカー公表値・販売店情報をもとにした値です。最大風圧抵抗は離着陸時の値で、IP等級は経年で低下することがあります。運用前に最新の公式仕様をご確認ください。</p>
   </details>
 
   <p class="foot" style="margin-top:20px">判定は目安です。飛行の可否は、現地の実測風速と操縦者の判断、許可・承認の条件にしたがってください。<br>
@@ -197,7 +197,8 @@ const MODELS=[
  {id:'m400',name:'Matrice 400',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
  {id:'m4td',name:'Matrice 4D / 4TD（ドック）',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
  {id:'m4t',name:'Matrice 4E / 4T',ip:'',wind:12,tmin:-10,tmax:40,grp:'現行'},
- {id:'m350',name:'Matrice 300 / 350 RTK',ip:'IP45',wind:12,tmin:-20,tmax:50,grp:'旧機種'},
+ {id:'m350',name:'Matrice 350 RTK',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'旧機種'},
+ {id:'m300',name:'Matrice 300 RTK',ip:'IP45',wind:15,tmin:-20,tmax:50,grp:'旧機種'},
  {id:'m30',name:'Matrice 30 / 30T',ip:'IP55',wind:15,tmin:-20,tmax:50,grp:'旧機種'},
  {id:'m3e',name:'Mavic 3 Enterprise / 3T',ip:'',wind:12,tmin:-10,tmax:40,grp:'旧機種'}
 ];
