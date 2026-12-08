@@ -419,8 +419,9 @@ function openMap(){
  if(!el.classList.contains('on'))return;
  if(!window.L){say('地図を読み込めませんでした',1);return}
  if(!map){
-  const c=st.lat?[st.lat,st.lon]:[37.916,139.036];
-  map=L.map(el).setView(c,13);
+  // 場所が未指定なら、金井度量衡（新潟市中央区近江1-1-3）の真上から始める
+  const c=st.lat?[st.lat,st.lon]:[37.903992,139.045593];
+  map=L.map(el).setView(c,st.lat?13:17);
   const attr='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>';
   const base={
    '地図':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:18,attribution:attr}),
