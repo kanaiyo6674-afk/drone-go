@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ドローン飛行可否判定</title>
+<meta name="claude:search" content="ドローンの飛行可否を、地名と飛行高度とDJI Enterprise機種から1時間ごとに判定するツール。風速（指定高度に補正）、瞬間風速、雨雪、気温、視程、日没を見て、飛行可・注意・中止を色の帯で今日から7日分表示する。紺のヘッダーと薄グレーの背景に白いカードを並べ、緑黄赤のセルで表示する。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE work tool for the field crew, read at a glance on a phone
+   IDEA a field operations sheet: navy header bar, light grey desk, white cards, colour-coded hour cells
+   PICTURE three day strips of 24 hour cells + the verdict for the chosen hour, with wind-by-altitude bars
+   COLOUR one fixed palette (no dark mode): grey #e9edf2, white cards, navy #14213d header and ink, blue #1f6fd6; go/caution/stop green, yellow, red
+   TYPE Red Hat Display 800 for figures, Noto Sans JP for text
+   LAYOUT laptop: controls band on top, verdict + wind profile side by side, strips full width; phone: stacked */
+:root{color-scheme:light;
+--bg:#e9edf2;--panel:#ffffff;--line:#d3d9e2;--ink:#14213d;--mut:#5b6475;
+--fld:#f3f5f8;--fldInk:#14213d;--bd:#c3cad6;--btn:#e3e8ef;
+--cy:#1f6fd6;--onCy:#ffffff;--gust:#9aa7c4;
+--go:#1fa85a;--ca:#f0bd00;--st:#e03a22;
+--goB:#178a48;--caB:#c98400;--stB:#d02e16;
+--night:#cfd5de;--sel:#14213d;--err:#c42d17}
+header.band{background:#14213d;color:#fff;--ink:#ffffff;--mut:#b9c3da;--fld:#ffffff;--bd:#3a4a78;--btn:#22325a;--cy:#2f7bf0;--err:#ffb4a6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(28px,4vw,40px)/1.05 "Red Hat Display","Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0 0 18px}
+.sub{color:var(--mut);margin:0 0 18px;font-size:14px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:720px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+input[type=text],select,input[type=number]{width:100%;font:16px "Noto Sans JP",sans-serif;color:var(--fldInk);background:var(--fld);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible,.cell:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+.row{display:flex;gap:8px}
+button{font:500 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--bd);background:var(--btn);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.pri{background:var(--cy);border-color:var(--cy);color:var(--onCy);font-weight:700}
+button:hover{filter:brightness(1.15)}
+.alt{display:flex;align-items:center;gap:12px}
+.alt input{flex:1;accent-color:var(--cy);height:44px}
+.alt b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap;min-width:4.2em;text-align:right}
+#map{height:300px;border-radius:10px;margin-top:14px;display:none;border:1px solid var(--line)}
+#map.on{display:block}
+.msg{font-size:14px;color:var(--mut);min-height:1.4em;flex:1 1 20em}
+.msgrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+.leaflet-control-layers{font:14px "Noto Sans JP",sans-serif;color:#14213d}
+.leaflet-control-layers label{color:#14213d;font-size:14px;margin:4px 0}
+.msg.err{color:var(--err)}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.vd{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.vd .big{font:800 clamp(40px,6.5vw,64px)/1 "Red Hat Display","Noto Sans JP",sans-serif;letter-spacing:.02em;color:#fff;background:var(--b);padding:.16em .42em .2em;border-radius:12px;box-shadow:0 0 0 3px color-mix(in srgb,var(--b) 30%,transparent)}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--b);border-radius:5px;padding:1px 7px;margin-right:8px;white-space:nowrap;vertical-align:1px}
+.vd .when{color:var(--mut);font-size:14px}
+.reasons{list-style:none;padding:0;margin:14px 0 0}
+.reasons li{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px;margin-top:14px}
+.figs div{background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.figs span{display:block;font-size:13px;color:var(--mut)}
+.figs b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap}
+.figs small{font-size:13px;color:var(--mut);font-weight:400}
+h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
+.prof .r{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.6em;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.prof .bar{height:18px;background:var(--fld);box-shadow:inset 0 0 0 1px var(--line);border-radius:4px;position:relative;overflow:hidden}
+.prof .bar i{position:absolute;inset:0 auto 0 0;background:var(--cy);border-radius:4px}
+.prof .r.me{font-weight:700}
+.prof .r.me .bar i{background:var(--c)}
+.prof .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prof .lim{position:absolute;top:0;bottom:0;width:2px;background:var(--st)}
+.prof .limrow{margin:0 0 2px}
+.prof .limwrap{position:relative;height:18px}
+.prof .limlbl{position:absolute;bottom:0;transform:translateX(-50%);font-size:12px;font-weight:700;color:var(--stB);white-space:nowrap}
+.prof .r.gust .bar i{background:var(--gust)}
+.prof .r.gust{font-weight:700}
+.prof .r.sep{padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.days{display:grid;gap:14px}
+.day h3{font:700 15px "Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;margin:0 0 6px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.day h3 span{font-weight:400;font-size:14px;color:var(--mut)}
+.farsec{margin-top:10px;padding:14px 16px 16px;background:#dfe4eb;border-radius:12px}
+.farsec h2{font-size:15px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.farsec h2 span{font-size:13px;font-weight:400;color:var(--mut)}
+.fargrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+.fardays h3{font-size:14px;margin-bottom:4px}
+.fardays h3 span{font-size:13px}
+.fardays .strip{gap:2px}
+.fardays .cell{height:22px;border-radius:2px}
+.fardays .ticks{font-size:12px;gap:2px}
+.fardays .ticks i{display:none}
+@media(max-width:760px){.fargrid{grid-template-columns:minmax(0,1fr)}}
+.strip{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
+.day h3 .sun{margin-left:auto;font-size:13px}
+.cell{height:46px;border:0;padding:0;min-height:0;border-radius:3px;background:var(--c);cursor:pointer;position:relative;color:#0b1220;font:700 12px "Red Hat Display",sans-serif}
+.cell.night{background:var(--night)}
+.cell.past{opacity:.25}
+.cell.sel{outline:3px solid var(--sel);outline-offset:1px;z-index:1}
+.ticks{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;font-size:12px;color:var(--mut);margin-top:3px}
+.ticks span{text-align:center;white-space:nowrap}
+.ticks i{font-style:normal}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.legend .hint{margin-left:auto;font-size:13px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 20px;margin-top:16px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+#crit td{white-space:normal;vertical-align:top}
+#crit td:first-child{white-space:nowrap}
+.foot{font-size:13px;color:var(--mut);line-height:1.7}
+.foot a{color:var(--cy)}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cell{height:40px}.ticks i{display:none}.day h3 .sun{margin-left:0;width:100%}.card{padding:14px}table{font-size:13px}}
+.prof{display:flex;flex-direction:column}
+.altbox{background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:8px 14px 4px;margin:0 0 12px}
+.altbox label{margin:0}
+.drone{flex:1;display:flex;flex-direction:column;min-height:170px;margin-top:8px}
+.dfig{flex:1;position:relative;min-height:130px}
+.dfig svg{position:absolute;inset:0;width:100%;height:100%}
+.dcap{margin:4px 0 0;text-align:center;font-size:14px;font-weight:700}
+@keyframes gust{from{transform:translateX(-330px)}to{transform:translateX(120px)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(var(--a))}}
+@keyframes spin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.25)}}
+@keyframes wob{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.streak{animation:gust var(--d) linear infinite;animation-delay:var(--dl)}
+.bob{animation:bob var(--bd) ease-in-out infinite}
+.rotor{transform-box:fill-box;transform-origin:center;animation:spin .14s linear infinite}
+.wob{transform-box:fill-box;transform-origin:center;animation:wob .6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.streak,.bob,.rotor,.wob{animation:none}}
+@media(prefers-reduced-motion:no-preference){.cell{transition:transform .12s}.cell:hover{transform:scaleY(1.08)}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>ドローン飛行可否判定</h1>
+  <form id="f" class="ctl" autocomplete="off">
+   <div>
+    <label for="model">機種</label>
+    <select id="model"></select>
+   </div>
+   <div>
+    <label for="q">場所（例：新潟県新潟市、上越市大手町）</label>
+    <div class="row"><input type="text" id="q" value="新潟県新潟市"><button class="pri" type="submit">判定</button><button type="button" id="mapbtn">地図</button></div>
+   </div>
+  </form>
+  <div id="map"></div>
+  <div class="msgrow"><div class="msg" id="msg"></div></div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <div class="main">
+   <section class="card" id="verdict" aria-live="polite"></section>
+   <section class="card prof">
+    <h2>高度別の風（選択中の時刻）</h2>
+    <div class="altbox">
+     <label for="alt">飛行高度（地上から）</label>
+     <div class="alt"><input type="range" id="alt" min="10" max="150" step="10" value="60"><b id="altv">60 m</b></div>
+    </div>
+    <div id="prof"></div>
+    <div class="drone"><div class="dfig" id="dfig"></div><p class="dcap" id="dcap"></p></div>
+   </section>
+  </div>
+
+  <section style="margin-top:22px">
+   <div class="legend"><span><i style="background:var(--go)"></i>飛行可</span><span><i style="background:var(--ca)"></i>注意</span><span><i style="background:var(--st)"></i>中止</span><span class="hint">マスを押すと、その時刻の詳細が上に表示されます</span></div>
+   <div class="days" id="days"></div>
+  </section>
+
+  <details>
+   <summary>判定基準</summary>
+   <div class="scroll"><table id="crit"></table></div>
+   <p class="note">風速は指定した飛行高度での値。瞬間風速の中止基準は、機体の最大風圧抵抗を超えません。基準は全員共通です。</p>
+  </details>
+
+  <details>
+   <summary>機種の仕様（判定に使う値）</summary>
+   <div class="scroll"><table id="spec"></table></div>
+   <p class="note">メーカー公表値・販売店情報をもとにした値です。最大風圧抵抗は離着陸時の値で、IP等級は経年で低下することがあります。運用前に最新の公式仕様をご確認ください。</p>
+  </details>
+
+  <p class="foot" style="margin-top:20px">判定は目安です。飛行の可否は、現地の実測風速と操縦者の判断、許可・承認の条件にしたがってください。<br>
+  データ：気象予報 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>／住所検索・地図 <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a></p>
+ </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const MODELS=[
+ {id:'m5t',name:'Matrice 5T',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
+ {id:'m400',name:'Matrice 400',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
+ {id:'m4td',name:'Matrice 4D / 4TD（ドック）',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'現行'},
+ {id:'m4t',name:'Matrice 4E / 4T',ip:'',wind:12,tmin:-10,tmax:40,grp:'現行'},
+ {id:'m350',name:'Matrice 350 RTK',ip:'IP55',wind:12,tmin:-20,tmax:50,grp:'旧機種'},
+ {id:'m30',name:'Matrice 30 / 30T',ip:'IP55',wind:15,tmin:-20,tmax:50,grp:'旧機種'},
+ {id:'m3e',name:'Mavic 3 Enterprise / 3T',ip:'',wind:12,tmin:-10,tmax:40,grp:'旧機種'}
+];
+const DEF={wc:5,ws:8,gc:8,gs:12,rs:4};
+const LV=[10,80,120,180];
+const COL=['var(--go)','var(--ca)','var(--st)'];
+const BG=['var(--goB)','var(--caB)','var(--stB)'];
+const TAG=['OK','注意','中止'];
+const WORD=['飛行可','注意','中止'];
+const WD=['日','月','火','水','木','金','土'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+
+let st={q:'新潟県新潟市',model:'m4t',alt:60,lat:null,lon:null,place:''};
+try{const s=JSON.parse(localStorage.getItem('dronego')||'null');if(s){delete s.th;st={...st,...s}}}catch(e){}
+st.alt=Math.min(150,Math.max(10,Math.round((+st.alt||60)/10)*10));
+const save=()=>{try{localStorage.setItem('dronego',JSON.stringify(st))}catch(e){}};
+
+let W=null,sel=-1,map=null,mk=null;
+
+$('model').innerHTML=['現行','旧機種'].map(g=>`<optgroup label="${g}">`+MODELS.filter(m=>m.grp===g).map(m=>`<option value="${m.id}">${m.name}${m.ip?'（'+m.ip+'）':'（防水なし）'}</option>`).join('')+'</optgroup>').join('');
+$('spec').innerHTML='<tr><th>機種</th><th>防水防塵</th><th>最大風圧抵抗</th><th>動作温度</th><th>区分</th></tr>'+MODELS.map(m=>`<tr><td>${m.name}</td><td>${m.ip||'なし'}</td><td class="n">${m.wind} m/s</td><td class="n">${m.tmin}〜${m.tmax}℃</td><td>${m.grp}</td></tr>`).join('');
+
+$('crit').innerHTML='<tr><th>項目</th><th>注意</th><th>中止</th></tr>'+[
+ ['平均風速（飛行高度）',`${DEF.wc} m/s 以上`,`${DEF.ws} m/s 以上`],
+ ['瞬間風速（飛行高度）',`${DEF.gc} m/s 以上`,`${DEF.gs} m/s 以上（機体の最大風圧抵抗まで）`],
+ ['雨・雪（防水なし機）','—','降水・降雪あり'],
+ ['雨（IP55機）',`${DEF.rs} mm/h 未満`,`${DEF.rs} mm/h 以上`],
+ ['雪（IP55機）','1 cm/h 未満','1 cm/h 以上'],
+ ['気温','5℃未満、または上限の5℃手前','機体の動作温度の範囲外'],
+ ['着氷','気温2℃以下で降水あり','—'],
+ ['視程','3 km 未満','1 km 未満'],
+ ['日照','日の出の時間帯、日没30分前','夜間（夜間飛行の承認が必要）']
+].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+const model=()=>MODELS.find(m=>m.id===st.model)||MODELS[0];
+function syncUI(){
+ $('q').value=st.q;$('model').value=st.model;$('alt').value=st.alt;$('altv').textContent=st.alt+' m';
+}
+syncUI();
+
+function say(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+
+function windAt(h,v){
+ const ok=v.map(x=>x!=null&&!isNaN(x));
+ if(h<=10||!ok[1])return v[0]*Math.pow(Math.max(h,3)/10,1/7);
+ for(let i=0;i<3;i++){
+  if(h<=LV[i+1]){
+   if(!ok[i+1])return v[i]*Math.pow(h/LV[i],1/7);
+   const t=Math.log(h/LV[i])/Math.log(LV[i+1]/LV[i]);return v[i]+(v[i+1]-v[i])*t;
+  }
+ }
+ return ok[3]?v[3]*Math.pow(h/180,1/7):v[2]*Math.pow(h/120,1/7);
+}
+const dir16=d=>d==null?'':['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'][Math.round(d/22.5)%16];
+const mins=s=>+s.slice(11,13)*60+ +s.slice(14,16);
+
+function judge(i){
+ const H=W.hourly,m=model(),T=DEF,R=[];let lv=0;
+ const add=(l,t)=>{R.push({l,t});if(l>lv)lv=l};
+ const v=LV.map(h=>H['wind_speed_'+h+'m']?.[i]);
+ const v10=v[0]??0,vh=windAt(st.alt,v),g10=H.wind_gusts_10m[i]??v10;
+ const gh=vh+Math.max(0,g10-v10);
+ const p=H.precipitation[i]??0,s=H.snowfall[i]??0,t=H.temperature_2m[i],vis=H.visibility?.[i];
+ const gStop=Math.min(T.gs,m.wind);
+ if(vh>=T.ws)add(2,`平均風速 ${f1(vh)} m/s（高度${st.alt}m）が中止基準 ${T.ws} m/s 以上`);
+ else if(vh>=T.wc)add(1,`平均風速 ${f1(vh)} m/s（高度${st.alt}m）がやや強い`);
+ if(gh>=gStop)add(2,`瞬間風速 ${f1(gh)} m/s が中止基準 ${gStop} m/s 以上`);
+ else if(gh>=T.gc)add(1,`瞬間風速 ${f1(gh)} m/s、突風に注意`);
+ if(!m.ip){
+  if(s>0)add(2,`降雪 ${f1(s)} cm/h：防水なしの機体は飛行不可`);
+  else if(p>0)add(2,`降水 ${f1(p)} mm/h：防水なしの機体は飛行不可`);
+ }else{
+  if(s>=1)add(2,`強い雪 ${f1(s)} cm/h：視程・着雪のため中止`);
+  else if(s>0)add(1,`降雪 ${f1(s)} cm/h：着雪・視程に注意（${m.ip}）`);
+  else if(p>=T.rs)add(2,`強い雨 ${f1(p)} mm/h（${m.ip}でも中止基準 ${T.rs} mm/h 以上）`);
+  else if(p>0)add(1,`雨 ${f1(p)} mm/h：${m.ip}のため飛行可能、撤収準備を`);
+ }
+ if(t<m.tmin||t>m.tmax)add(2,`気温 ${f1(t)}℃ が動作温度（${m.tmin}〜${m.tmax}℃）の範囲外`);
+ else if(t<5)add(1,`気温 ${f1(t)}℃：バッテリーを保温し、残量を多めに`);
+ else if(t>m.tmax-5)add(1,`気温 ${f1(t)}℃：高温、機体・バッテリーの過熱に注意`);
+ if(t<=2&&(p>0||s>0)&&lv<2)add(1,'気温が低く降水あり：プロペラ・機体の着氷に注意');
+ if(vis!=null){
+  if(vis<1000)add(2,`視程 ${f1(vis/1000)} km：目視の維持が困難`);
+  else if(vis<3000)add(1,`視程 ${f1(vis/1000)} km：霧・もやに注意`);
+ }
+ const day=H.time[i].slice(0,10),di=W.daily.time.indexOf(day);
+ let night=false;
+ if(di>=0){
+  const sr=mins(W.daily.sunrise[di]),ss=mins(W.daily.sunset[di]),a=mins(H.time[i]),b=a+60;
+  if(b<=sr||a>=ss){night=true;add(2,`夜間（日の出 ${W.daily.sunrise[di].slice(11)}／日没 ${W.daily.sunset[di].slice(11)}）：夜間飛行の承認が必要`)}
+  else if(a<sr)add(1,`日の出 ${W.daily.sunrise[di].slice(11)} 前後：明るくなってから`);
+  else if(b>ss-30)add(1,`日没 ${W.daily.sunset[di].slice(11)} が近い：早めに撤収`);
+ }
+ if(!R.length)R.push({l:0,t:'基準内です。現地で実測風速を確認してから離陸してください'});
+ return {lv,R,vh,gh,v,g10,p,s,t,vis,night,dir:H.wind_direction_10m?.[i]};
+}
+
+function nowIdx(){
+ const d=new Date(Date.now()+W.utc_offset_seconds*1000);
+ const k=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}T${String(d.getUTCHours()).padStart(2,'0')}:00`;
+ return W.hourly.time.indexOf(k);
+}
+const lbl=s=>{const d=new Date(s.slice(0,10)+'T00:00');return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}（${WD[d.getDay()]}）`};
+
+function ranges(js,from,max,dh){
+ const out=[];let a=-1;
+ const hm=h=>`${String(h).padStart(2,'0')}:00`,st=h=>h===dh.sh?dh.sr:hm(h),en=h=>h===dh.eh+1?dh.ss:hm(h);
+ for(let k=0;k<=js.length;k++){
+  const x=js[k],ok=x&&x.i>=from&&!x.night&&x.lv<=max;
+  if(ok&&a<0)a=x.h;
+  if(!ok&&a>=0){out.push(`${st(a)}〜${en(js[k-1].h+1)}`);a=-1}
+ }
+ return out;
+}
+function dayHours(d){
+ const di=W.daily.time.indexOf(d),sr=W.daily.sunrise[di],ss=W.daily.sunset[di];
+ const sh=+sr.slice(11,13),eh=+ss.slice(11,13)-(ss.slice(14,16)==='00'?1:0);
+ return {sr:sr.slice(11),ss:ss.slice(11),sh,eh};
+}
+
+function drawDrone(j,m){
+ const r=j.gh/m.wind,flip=r>=1,vh=j.vh;
+ let s=Math.round(j.gh*100)+7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ const n=flip?14:3+Math.round(Math.min(vh,12)),dur=Math.max(.45,2.6-j.gh*.16);
+ const streaks=Array.from({length:n},()=>{const y=12+rnd()*112,len=18+rnd()*40,x=10+rnd()*250;return `<line class="streak" x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x+len).toFixed(1)}" y2="${y.toFixed(1)}" style="--d:${(dur*(.8+rnd()*.5)).toFixed(2)}s;--dl:-${(rnd()*3).toFixed(2)}s" stroke="var(--cy)" stroke-opacity="${(.25+rnd()*.4).toFixed(2)}" stroke-width="2.5" stroke-linecap="round"/>`}).join('');
+ // 余裕（上限の50%未満）はほぼ水平。そこから上限に向けて最大30°まで傾く
+ const rr=Math.min(r,1), tilt=flip?180:-(rr<.5?rr/.5*2:2+(rr-.5)/.5*28);
+ const body=`
+  <path d="M-18 8 L-26 26 M18 8 L26 26 M-32 26 H-20 M20 26 H32" stroke="#2b3a5e" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <rect x="-56" y="-3" width="112" height="6" rx="3" fill="#2b3a5e"/>
+  <rect x="-61" y="-12" width="11" height="10" rx="2" fill="#2b3a5e"/><rect x="50" y="-12" width="11" height="10" rx="2" fill="#2b3a5e"/>
+  <ellipse class="${flip?'':'rotor'}" cx="-55.5" cy="-15" rx="${flip?22:27}" ry="2.6" fill="#9aa7c4" fill-opacity=".85"/>
+  <ellipse class="${flip?'':'rotor'}" cx="55.5" cy="-15" rx="${flip?22:27}" ry="2.6" fill="#9aa7c4" fill-opacity=".85"/>
+  <rect x="-27" y="-13" width="54" height="21" rx="8" fill="#14213d"/>
+  <rect x="-22" y="-10" width="44" height="4" rx="2" fill="#3a4a78"/>
+  <circle cx="19" cy="-1" r="2.6" fill="${flip?'#e03a22':'#2f7bf0'}"/>
+  <rect x="-7" y="7" width="14" height="7" rx="2" fill="#2b3a5e"/>
+  <circle cx="0" cy="16" r="5.5" fill="#14213d"/><circle cx="0" cy="16" r="2.2" fill="#2f7bf0"/>`;
+ const cy=flip?112:70,amp=flip?0:(2+Math.min(r,1)*7).toFixed(1),bd=flip?1:Math.max(.5,1.6-r).toFixed(2);
+ const fx=flip?`<text x="160" y="80" text-anchor="middle" font-size="22" font-weight="800" fill="#e03a22" class="wob">!!</text>`:'';
+ $('dfig').innerHTML=`<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ドローンのイラスト">
+  <line x1="10" y1="142" x2="310" y2="142" stroke="#d3d9e2" stroke-width="2"/>
+  <ellipse cx="160" cy="142" rx="${flip?44:Math.max(18,40-r*14).toFixed(0)}" ry="4" fill="#14213d" fill-opacity="${flip?.18:.08}"/>
+  ${streaks}${fx}
+  <g transform="translate(160 ${cy})"><g class="bob" style="--a:${amp}px;--bd:${bd}s"><g class="${r>=.75&&!flip?'wob':''}"><g transform="rotate(${tilt.toFixed(1)})">${body}</g></g></g></g>
+ </svg>`;
+ const cap=flip?['ひっくり返りました…','var(--stB)']:r>=.75?['必死に耐えています','var(--stB)']:r>=.5?['ちょっと踏ん張り中','var(--caB)']:['余裕のホバリング','var(--goB)'];
+ $('dcap').textContent=cap[0];$('dcap').style.color=cap[1];
+}
+
+function render(){
+ if(!W)return;
+ const H=W.hourly,ni=nowIdx(),m=model();
+ const all=H.time.map((_,i)=>judge(i));
+ if(sel<0){sel=Math.max(ni,0);while(sel<all.length-1&&all[sel].night)sel++}
+ const j=all[sel];
+ const tm=H.time[sel];
+ $('verdict').innerHTML=`<div class="vd"><span class="big" style="--b:${BG[j.lv]}">${WORD[j.lv]}</span><span class="when">${lbl(tm)} ${+tm.slice(11,13)}時台${sel===ni?'（現在）':''}<br>${esc(st.place)}・高度${st.alt}m・${esc(m.name)}</span></div>
+ <ul class="reasons">${j.R.map(r=>`<li><span class="tag" style="--b:${BG[r.l]}">${TAG[r.l]}</span>${esc(r.t)}</li>`).join('')}</ul>
+ <div class="figs">
+  <div><span>風速 ${st.alt}m</span><b>${f1(j.vh)}<small> m/s</small></b></div>
+  <div><span>瞬間風速 ${st.alt}m</span><b>${f1(j.gh)}<small> m/s</small></b></div>
+  <div><span>風向</span><b style="font-size:18px">${dir16(j.dir)||'—'}</b></div>
+  <div><span>気温</span><b>${f1(j.t)}<small> ℃</small></b></div>
+  <div><span>${j.s>0?'降雪':'降水'}</span><b>${j.s>0?f1(j.s):f1(j.p)}<small> ${j.s>0?'cm/h':'mm/h'}</small></b></div>
+  <div><span>視程</span><b>${j.vis==null?'—':f1(j.vis/1000)}<small> km</small></b></div>
+ </div>`;
+ // 瞬間 → 自分の高度 → 区切り → 150/100/50m → 地上（行数を固定して、高度を変えても位置が動かないようにする）
+ const PH=[150,100,50];
+ const rows=[{h:st.alt,v:j.gh,gust:1},{h:st.alt,v:j.vh,me:1,sep:1}].concat(PH.map(h=>({h,v:windAt(h,j.v)})),[{h:0,v:j.v[0]??0,gnd:1}]);
+ const mx=Math.max(m.wind*1.15,...rows.map(r=>r.v));
+ drawDrone(j,m);
+ const lp=(m.wind/mx*100).toFixed(1);
+ $('prof').innerHTML=`<div class="r limrow"><span></span><div class="limwrap"><span class="limlbl" style="left:${lp}%">機体上限</span></div><span></span></div>`+rows.map(r=>`<div class="r${r.me?' me':''}${r.gust?' gust':''}${r.sep?' sep':''}" style="--c:${COL[j.lv]}"><span>${r.gust?'瞬間':r.gnd?'地上':r.h+'m'}</span><div class="bar"><i style="width:${(r.v/mx*100).toFixed(1)}%"></i><span class="lim" style="left:${(m.wind/mx*100).toFixed(1)}%"></span></div><span class="v">${f1(r.v)} m/s</span></div>`).join('');
+ const days=W.daily.time;
+ const dayHtml=days.map((d,k)=>{
+  const dh=dayHours(d),js=[];
+  for(let h=dh.sh;h<=dh.eh;h++){const i=H.time.indexOf(`${d}T${String(h).padStart(2,'0')}:00`);if(i>=0)js.push({...all[i],i,h})}
+  const n=js.length;
+  const from=Math.max(ni,0),g=ranges(js,from,0,dh),c=ranges(js,from,1,dh);
+  const sum=g.length?`飛行可 ${g.join('・')}`:(c.length?`注意付きで ${c.join('・')}`:(k===0?'この後は飛行に適した時間なし':'日中は飛行に適した時間なし'));
+  return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}<span>${sum}</span><span class="sun">日の出 ${dh.sr}／日の入り ${dh.ss}</span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
+ });
+ $('days').innerHTML=dayHtml.slice(0,3).join('')+(dayHtml.length>3?`<section class="farsec"><h2>4日目以降<span>予報の精度が下がるため目安です。前日に再確認してください。</span></h2><div class="fargrid">${dayHtml.slice(3).join('')}</div></section>`:'');
+}
+
+async function fetchWx(){
+ const u=`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&hourly=temperature_2m,precipitation,snowfall,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_speed_180m,wind_gusts_10m,wind_direction_10m&daily=sunrise,sunset&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=7`;
+ say('予報を取得中…');
+ const r=await fetch(u);if(!r.ok)throw new Error('予報の取得に失敗しました（'+r.status+'）');
+ W=await r.json();sel=-1;render();
+ say(`${st.place}（${st.lat.toFixed(4)}, ${st.lon.toFixed(4)}）の予報 ・ ${new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} 取得`);
+ if(mk)mk.setLatLng([st.lat,st.lon]);}
+
+async function search(){
+ const q=$('q').value.trim();if(!q){say('場所を入力してください',1);return}
+ say('場所を検索中…');
+ try{
+  const r=await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(q));
+  const a=await r.json();
+  if(!a.length){say('「'+q+'」が見つかりませんでした。市町村名から入力するか、地図で指定してください。',1);return}
+  const [lon,lat]=a[0].geometry.coordinates;
+  Object.assign(st,{q,lat,lon,place:a[0].properties.title});save();
+  if(map)map.setView([lat,lon],13);
+  await fetchWx();
+ }catch(e){say('通信エラー：'+e.message,1)}
+}
+
+function openMap(){
+ const el=$('map');el.classList.toggle('on');
+ if(!el.classList.contains('on'))return;
+ if(!window.L){say('地図を読み込めませんでした',1);return}
+ if(!map){
+  const c=st.lat?[st.lat,st.lon]:[37.916,139.036];
+  map=L.map(el).setView(c,13);
+  const attr='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>';
+  const base={
+   '地図':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:18,attribution:attr}),
+   '航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{maxZoom:18,attribution:attr})
+  };
+  (base[st.layer]||base['地図']).addTo(map);
+  L.control.layers(base,null,{collapsed:false,position:'topright'}).addTo(map);
+  map.on('baselayerchange',e=>{st.layer=e.name;save()});
+  mk=L.circleMarker(c,{radius:9,color:'#fff',weight:3,fillColor:'#e8452c',fillOpacity:1}).addTo(map);
+  map.on('click',async e=>{
+   const {lat,lng}=e.latlng;mk.setLatLng([lat,lng]);
+   let nm='地図で指定した地点';
+   try{const r=await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`);const j=await r.json();if(j.results?.lv01Nm&&j.results.lv01Nm!=='−')nm=j.results.lv01Nm+'付近（地図で指定）'}catch(_){}
+   Object.assign(st,{lat,lon:lng,place:nm});save();
+   try{await fetchWx()}catch(err){say('通信エラー：'+err.message,1)}
+  });
+ }
+ setTimeout(()=>map.invalidateSize(),50);
+}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();search()});
+$('mapbtn').addEventListener('click',openMap);
+$('model').addEventListener('change',e=>{st.model=e.target.value;save();render()});
+$('alt').addEventListener('input',e=>{st.alt=+e.target.value;$('altv').textContent=st.alt+' m';save();render()});
+$('days').addEventListener('click',e=>{const b=e.target.closest('.cell');if(b){sel=+b.dataset.i;render();$('verdict').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+
+if(st.lat!=null){fetchWx().catch(e=>say('通信エラー：'+e.message,1))}else search();
+}
+</script>
+</body>
+</html>
