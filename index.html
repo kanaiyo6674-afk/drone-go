@@ -388,7 +388,7 @@ function render(){
   const sum=g.length?`飛行可 ${g.join('・')}`:(c.length?`注意付きで ${c.join('・')}`:(k===0?'この後は飛行に適した時間なし':'日中は飛行に適した時間なし'));
   return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}<span>${sum}</span><span class="sun">日の出 ${dh.sr}／日の入り ${dh.ss}</span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
  });
- $('days').innerHTML=dayHtml.slice(0,3).join('')+(dayHtml.length>3?`<section class="farsec"><h2>4日目以降<span>予報の精度が下がるため目安です。前日に再確認してください。</span></h2><div class="fargrid">${dayHtml.slice(3).join('')}</div></section>`:'');
+ $('days').innerHTML=dayHtml.slice(0,3).join('')+(dayHtml.length>3?`<section class="farsec"><h2>4日目以降<span>予報の精度が下がるため目安です。</span></h2><div class="fargrid">${dayHtml.slice(3).join('')}</div></section>`:'');
 }
 
 async function fetchWx(){
