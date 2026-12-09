@@ -51,23 +51,34 @@ button.go{width:100%;min-height:50px;font-size:17px;letter-spacing:.2em;margin-t
 .msg.err{color:var(--err)}
 .main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-.vd{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.vd .big{font:800 clamp(40px,6.5vw,64px)/1 "Red Hat Display","Noto Sans JP",sans-serif;letter-spacing:.02em;color:#fff;background:var(--b);padding:.16em .42em .2em;border-radius:12px;box-shadow:0 0 0 3px color-mix(in srgb,var(--b) 30%,transparent)}
+/* 判定はカード幅いっぱいの色の帯に白抜き文字（注意は白が読める濃い黄色） */
+.vd{display:flex;align-items:center;gap:6px 22px;flex-wrap:wrap;background:var(--vb);color:#fff;border-radius:12px;padding:16px 22px;box-shadow:0 0 0 3px color-mix(in srgb,var(--vb) 25%,transparent)}
+.vd .big{font:800 clamp(44px,7vw,68px)/1 "Red Hat Display","Noto Sans JP",sans-serif;letter-spacing:.08em}
+.vd .when{color:inherit!important;opacity:.95;font-size:14px;font-weight:500}
 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--b);border-radius:5px;padding:1px 7px;margin-right:8px;white-space:nowrap;vertical-align:1px}
 .vd .when{color:var(--mut);font-size:14px}
-.reasons{list-style:none;padding:0;margin:14px 0 0}
-.reasons li{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px;margin-top:14px}
 .figs div{background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .figs span{display:block;font-size:13px;color:var(--mut)}
+/* 見出し・数値・注意／中止の印を1行ずつ。印は数値の下 */
+.figs div{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:6px;min-width:0}
+.figs div>span{flex:0 0 100%}
+.figs div>b{flex:0 0 100%}
+.figs .tag{flex:none;margin:4px 0 0;font-style:normal;font-size:11px;line-height:17px;padding:0 6px}
+.vd .tw2{font-style:normal;margin:0 0 0 8px;background:rgba(255,255,255,.22);font-size:12px}
 .figs b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap}
 .figs small{font-size:13px;color:var(--mut);font-weight:400}
 #verdict{display:flex;flex-direction:column}
-.wx{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+/* 左の天気の絵は細め（2）、右の数値は広め（3）。見出し「瞬間風速 100m」が折り返さない幅を確保 */
+.wx{flex:1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;margin-top:14px}
 .wx .figs{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;align-content:start}
 .wxill{display:flex;flex-direction:column;min-height:170px;order:-1}
-.wfig{flex:1;position:relative;min-height:140px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.wfig{flex:1;position:relative;min-height:140px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--fld)}
 .wfig svg{position:absolute;inset:0;width:100%;height:100%}
+/* 天気名は右の数値の枠と同じく、枠の左上に「見出し＋太字」で入れる */
+.wlbl{position:absolute;top:8px;left:12px;z-index:1}
+.wlbl span{display:block;font-size:13px;color:var(--mut)}
+.wlbl b{font-size:20px;font-weight:800}
 @media(max-width:600px){.wx{grid-template-columns:minmax(0,1fr)}.wxill{min-height:0}.wfig{min-height:0;height:150px;flex:none}}
 @keyframes drift{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 @keyframes rays{to{transform:rotate(360deg)}}
@@ -97,9 +108,11 @@ h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
 .prof .r.sep{padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line)}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
 .days{display:grid;gap:14px}
-.day h3{font:700 15px "Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;margin:0 0 6px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+/* 信頼度の高い3日間は日付を大きめに（4日目以降は .fardays h3 で14px） */
+.day h3{font:700 19px "Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;margin:0 0 6px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
 .day h3 span{font-weight:400;font-size:14px;color:var(--mut)}
-.farsec{margin-top:10px;padding:14px 16px 16px;background:#dfe4eb;border-radius:12px}
+/* 4日目以降は色の枠を付けず、区切り線だけで分ける */
+.farsec{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .farsec h2{font-size:15px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .farsec h2 span{font-size:13px;font-weight:400;color:var(--mut)}
 .fargrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
@@ -121,7 +134,6 @@ h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
 .ticks i{font-style:normal}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:12px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
-.legend .hint{margin-left:auto;font-size:13px}
 details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 20px;margin-top:16px}
 summary{cursor:pointer;font-weight:700;min-height:28px}
 .scroll{overflow-x:auto}
@@ -133,7 +145,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .foot{font-size:13px;color:var(--mut);line-height:1.7}
 .foot a{color:var(--cy)}
 @media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.cell{height:40px}.ticks i{display:none}.day h3 .sun{margin-left:0;width:100%}.card{padding:14px}table{font-size:13px}}
+@media(max-width:600px){.cell{height:40px}.ticks i{display:none}.card{padding:14px}table{font-size:13px}}
 .prof{display:flex;flex-direction:column}
 .altbox{background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:8px 14px 4px;margin:0 0 12px}
 .altbox label{margin:0}
@@ -188,8 +200,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
    </section>
   </div>
 
-  <section style="margin-top:22px">
-   <div class="legend"><span><i style="background:var(--go)"></i>飛行可</span><span><i style="background:var(--ca)"></i>注意</span><span><i style="background:var(--st)"></i>中止</span><span class="hint">マスを押すと、その時刻の詳細が上に表示されます</span></div>
+  <section class="card" style="margin-top:16px">
+   <div class="legend"><span><i style="background:var(--go)"></i>飛行可</span><span><i style="background:var(--ca)"></i>注意</span><span><i style="background:var(--st)"></i>中止</span></div>
    <div class="days" id="days"></div>
   </section>
 
@@ -236,8 +248,7 @@ const f1=x=>(Math.round(x*10)/10).toFixed(1);
 const INTRO=t=>`<p class="note" style="margin:0;font-size:15px">${t}</p>`;
 
 let st={q:'',model:'',alt:100,lat:null,lon:null,place:''};
-// 機種・場所・高度は毎回初期値から。覚えるのは地図の表示（地図／航空写真）だけ
-try{const s=JSON.parse(localStorage.getItem('dronego')||'null');if(s&&s.layer)st.layer=s.layer}catch(e){}
+// 機種・場所・高度・地図の表示は毎回初期値から（地図は航空写真で始まる）
 st.alt=Math.min(150,Math.max(10,Math.round((+st.alt||100)/10)*10));
 const save=()=>{try{localStorage.setItem('dronego',JSON.stringify(st))}catch(e){}};
 
@@ -281,42 +292,43 @@ const mins=s=>+s.slice(11,13)*60+ +s.slice(14,16);
 
 function judge(i){
  const H=W.hourly,m=model(),T=DEF,R=[];let lv=0;
- const add=(l,t)=>{R.push({l,t});if(l>lv)lv=l};
+ // k＝どの数値の枠に注意・中止の印を付けるか（ws風速 gs瞬間 tmp気温 pr降水 vis視程 time時刻）
+ const add=(l,t,k)=>{R.push({l,t,k});if(l>lv)lv=l};
  const v=LV.map(h=>H['wind_speed_'+h+'m']?.[i]);
  const v10=v[0]??0,vh=windAt(st.alt,v),g10=H.wind_gusts_10m[i]??v10;
  const gh=vh+Math.max(0,g10-v10);
  const p=H.precipitation[i]??0,s=H.snowfall[i]??0,t=H.temperature_2m[i],vis=H.visibility?.[i];
  const gStop=Math.min(T.gs,m.wind);
- if(vh>=T.ws)add(2,`平均風速 ${f1(vh)} m/s（高度${st.alt}m）が中止基準 ${T.ws} m/s 以上`);
- else if(vh>=T.wc)add(1,`平均風速 ${f1(vh)} m/s（高度${st.alt}m）がやや強い`);
- if(gh>=gStop)add(2,`瞬間風速 ${f1(gh)} m/s が中止基準 ${gStop} m/s 以上`);
- else if(gh>=T.gc)add(1,`瞬間風速 ${f1(gh)} m/s、突風に注意`);
+ // 理由は「何が・どうか」だけの短い一言（数値は下の枠に出ている）
+ if(vh>=T.ws)add(2,'風が強すぎる','ws');
+ else if(vh>=T.wc)add(1,'風がやや強い','ws');
+ if(gh>=gStop)add(2,'突風が強すぎる','gs');
+ else if(gh>=T.gc)add(1,'突風に注意','gs');
  if(!m.ip){
-  if(s>0)add(2,`降雪 ${f1(s)} cm/h：防水なしの機体は飛行不可`);
-  else if(p>0)add(2,`降水 ${f1(p)} mm/h：防水なしの機体は飛行不可`);
+  if(s>0)add(2,'雪：防水なしの機体は飛べない','pr');
+  else if(p>0)add(2,'雨：防水なしの機体は飛べない','pr');
  }else{
-  if(s>=1)add(2,`強い雪 ${f1(s)} cm/h：視程・着雪のため中止`);
-  else if(s>0)add(1,`降雪 ${f1(s)} cm/h：着雪・視程に注意（${m.ip}）`);
-  else if(p>=T.rs)add(2,`強い雨 ${f1(p)} mm/h（${m.ip}でも中止基準 ${T.rs} mm/h 以上）`);
-  else if(p>0)add(1,`雨 ${f1(p)} mm/h：${m.ip}のため飛行可能、撤収準備を`);
+  if(s>=1)add(2,'雪が強すぎる','pr');
+  else if(s>0)add(1,'雪：着雪に注意','pr');
+  else if(p>=T.rs)add(2,'雨が強すぎる','pr');
+  else if(p>0)add(1,'雨：撤収の準備を','pr');
  }
- if(t<m.tmin||t>m.tmax)add(2,`気温 ${f1(t)}℃ が動作温度（${m.tmin}〜${m.tmax}℃）の範囲外`);
- else if(t<5)add(1,`気温 ${f1(t)}℃：バッテリーを保温し、残量を多めに`);
- else if(t>m.tmax-5)add(1,`気温 ${f1(t)}℃：高温、機体・バッテリーの過熱に注意`);
- if(t<=2&&(p>0||s>0)&&lv<2)add(1,'気温が低く降水あり：プロペラ・機体の着氷に注意');
+ if(t<m.tmin||t>m.tmax)add(2,'機体が使えない気温','tmp');
+ else if(t<5)add(1,'低温：バッテリーを温めて','tmp');
+ else if(t>m.tmax-5)add(1,'高温：過熱に注意','tmp');
+ if(t<=2&&(p>0||s>0)&&lv<2)add(1,'着氷に注意','tmp');
  if(vis!=null){
-  if(vis<1000)add(2,`視程 ${f1(vis/1000)} km：目視の維持が困難`);
-  else if(vis<3000)add(1,`視程 ${f1(vis/1000)} km：霧・もやに注意`);
+  if(vis<1000)add(2,'視界が悪すぎる','vis');
+  else if(vis<3000)add(1,'霧・もやに注意','vis');
  }
  const day=H.time[i].slice(0,10),di=W.daily.time.indexOf(day);
  let night=false;
  if(di>=0){
   const sr=mins(W.daily.sunrise[di]),ss=mins(W.daily.sunset[di]),a=mins(H.time[i]),b=a+60;
-  if(b<=sr||a>=ss){night=true;add(2,`夜間（日の出 ${W.daily.sunrise[di].slice(11)}／日没 ${W.daily.sunset[di].slice(11)}）：夜間飛行の承認が必要`)}
-  else if(a<sr)add(1,`日の出 ${W.daily.sunrise[di].slice(11)} 前後：明るくなってから`);
-  else if(b>ss-30)add(1,`日没 ${W.daily.sunset[di].slice(11)} が近い：早めに撤収`);
+  if(b<=sr||a>=ss){night=true;add(2,'夜間','time')}
+  else if(a<sr)add(1,'日の出前','time');
+  else if(b>ss-30)add(1,'日没が近い','time');
  }
- if(!R.length)R.push({l:0,t:'基準内です。現地で実測風速を確認してから離陸してください'});
  return {lv,R,vh,gh,v,g10,p,s,t,vis,night,dir:H.wind_direction_10m?.[i],wc:H.weather_code?.[i]};
 }
 
@@ -327,16 +339,6 @@ function nowIdx(){
 }
 const lbl=s=>{const d=new Date(s.slice(0,10)+'T00:00');return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}（${WD[d.getDay()]}）`};
 
-function ranges(js,from,max,dh){
- const out=[];let a=-1;
- const hm=h=>`${String(h).padStart(2,'0')}:00`,st=h=>h===dh.sh?dh.sr:hm(h),en=h=>h===dh.eh+1?dh.ss:hm(h);
- for(let k=0;k<=js.length;k++){
-  const x=js[k],ok=x&&x.i>=from&&!x.night&&x.lv<=max;
-  if(ok&&a<0)a=x.h;
-  if(!ok&&a>=0){out.push(`${st(a)}〜${en(js[k-1].h+1)}`);a=-1}
- }
- return out;
-}
 function dayHours(d){
  const di=W.daily.time.indexOf(d),sr=W.daily.sunrise[di],ss=W.daily.sunset[di];
  const sh=+sr.slice(11,13),eh=+ss.slice(11,13)-(ss.slice(14,16)==='00'?1:0);
@@ -369,7 +371,7 @@ function drawDrone(j,m){
   ${streaks}${fx}
   <g transform="translate(160 ${cy})"><g class="bob" style="--a:${amp}px;--bd:${bd}s"><g class="${r>=.75&&!flip?'wob':''}"><g transform="rotate(${tilt.toFixed(1)})">${body}</g></g></g></g>
  </svg>`;
- const cap=flip?['ひっくり返りました…','var(--stB)']:r>=.75?['必死に耐えています','var(--stB)']:r>=.5?['ちょっと踏ん張り中','var(--caB)']:['余裕のホバリング','var(--goB)'];
+ const cap=flip?['耐えられませんでした…','var(--stB)']:r>=.75?['必死に耐えています','var(--stB)']:r>=.5?['ちょっと踏ん張り中','var(--caB)']:['余裕のホバリング','var(--goB)'];
  $('dcap').textContent=cap[0];$('dcap').style.color=cap[1];
 }
 
@@ -381,14 +383,15 @@ function drawWx(j){
  else if(j.p>0&&['clear','mostly','partly','overcast','fog'].includes(k))k='drizzle';
  const LBL={clear:'快晴',mostly:'晴れ',partly:'晴れ時々くもり',overcast:'くもり',fog:'霧',drizzle:'小雨',rain:'雨',heavy:'強い雨',shower:'にわか雨',snow:'雪',thunder:'雷雨'};
  const wet=['drizzle','rain','heavy','shower','snow','thunder'].includes(k);
- const sky=nt?'#1d2b4f':k==='clear'||k==='mostly'?'#d3e7fb':k==='partly'||k==='shower'?'#dbe6f2':k==='thunder'?'#c3cad6':'#dde2ea';
+ // 背景は数値の枠と同じ色（--fld）。月の欠けもこの色でくり抜く
+ const sky='#f3f5f8';
  let s=Math.round((j.t+50)*10)+c;const rnd=()=>(s=s*16807%2147483647)/2147483647;
  const cloud=(x,y,sc,fill,dl)=>`<g class="drift" style="--dl:-${dl}s"><g transform="translate(${x} ${y}) scale(${sc})" fill="${fill}"><circle cx="-22" cy="4" r="14"/><circle cx="0" cy="-7" r="20"/><circle cx="22" cy="3" r="15"/><rect x="-36" y="3" width="72" height="16" rx="8"/></g></g>`;
  const sun=(x,y,r)=>`<g transform="translate(${x} ${y})"><g class="rays">${Array.from({length:8},(_,i)=>`<rect x="-2" y="${-r-13}" width="4" height="8" rx="2" fill="#f5b400" transform="rotate(${i*45})"/>`).join('')}</g><circle r="${r}" fill="#ffc21a"/></g>`;
- const moon=(x,y,r)=>`<g transform="translate(${x} ${y})"><circle r="${r}" fill="#f3e3a1"/><circle cx="${r*.45}" cy="${-r*.3}" r="${r*.85}" fill="${sky}"/></g>`;
+ const moon=(x,y,r)=>`<g transform="translate(${x} ${y})"><circle r="${r}" fill="#f5c542"/><circle cx="${r*.45}" cy="${-r*.3}" r="${r*.85}" fill="${sky}"/></g>`;
  const orb=(x,y,r)=>nt?moon(x,y,r):sun(x,y,r);
- const stars=nt&&!wet&&k!=='overcast'&&k!=='fog'?Array.from({length:9},()=>`<circle class="tw" style="--dl:-${(rnd()*3).toFixed(2)}s" cx="${(15+rnd()*170).toFixed(0)}" cy="${(12+rnd()*70).toFixed(0)}" r="${(1+rnd()*1.2).toFixed(1)}" fill="#fff"/>`).join(''):'';
- const cW=nt?'#5a6a92':'#ffffff',cG=nt?'#4a5a80':'#b7c1cf',cD=nt?'#3c4a6e':'#8d99ae';
+ const stars=nt&&!wet&&k!=='overcast'&&k!=='fog'?Array.from({length:9},()=>`<circle class="tw" style="--dl:-${(rnd()*3).toFixed(2)}s" cx="${(15+rnd()*170).toFixed(0)}" cy="${(12+rnd()*70).toFixed(0)}" r="${(1.2+rnd()*1.2).toFixed(1)}" fill="#f0bd00"/>`).join(''):'';
+ const cW=nt?'#5a6a92':'#d6dde8',cG=nt?'#4a5a80':'#b7c1cf',cD=nt?'#3c4a6e':'#8d99ae';
  const drops=(n,snow)=>Array.from({length:n},()=>{const x=(52+rnd()*96).toFixed(1),y=(90+rnd()*36).toFixed(1),d=snow?(2.4+rnd()*1.4):(.55+rnd()*.3),dl=(rnd()*3).toFixed(2);
   return snow?`<circle class="fallS" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" cx="${x}" cy="${y}" r="${(2+rnd()*1.5).toFixed(1)}" fill="#fff" stroke="#7f93b3" stroke-width="1"/>`
    :`<line class="fallR" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" x1="${x}" y1="${y}" x2="${(+x-3).toFixed(1)}" y2="${(+y+9).toFixed(1)}" stroke="#2f7bf0" stroke-width="2.2" stroke-linecap="round"/>`}).join('');
@@ -402,7 +405,6 @@ function drawWx(j){
  else if(k==='snow')g=drops(16,1)+cloud(100,64,1.35,nt?cW:'#c5cdd9',1);
  else if(k==='thunder')g=drops(16)+cloud(100,62,1.4,cD,1)+`<polygon class="flash" points="104,80 90,106 101,106 94,128 116,98 104,98 112,80" fill="#ffd21a"/>`;
  else g=drops(k==='drizzle'?8:k==='rain'?16:26)+cloud(100,64,1.35,k==='heavy'?cD:cG,1);
- $('wfig').style.background=sky;
  $('wfig').innerHTML=`<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="天気：${LBL[k]}">${stars}<g transform="translate(100 75) scale(1.2) translate(-100 -75)">${g}</g></svg>`;
  $('wcap').textContent=LBL[k]+(nt?'（夜）':'');
 }
@@ -415,16 +417,18 @@ function render(){
  if(sel<0){sel=Math.max(ni,0);while(sel<all.length-1&&all[sel].night)sel++}
  const j=all[sel];
  const tm=H.time[sel];
- $('verdict').innerHTML=`<div class="vd"><span class="big" style="--b:${BG[j.lv]}">${WORD[j.lv]}</span><span class="when">${lbl(tm)} ${+tm.slice(11,13)}時台${sel===ni?'（現在）':''}<br>${esc(st.place)}・高度${st.alt}m・${esc(m.name)}</span></div>
- <ul class="reasons">${j.R.map(r=>`<li><span class="tag" style="--b:${BG[r.l]}">${TAG[r.l]}</span>${esc(r.t)}</li>`).join('')}</ul>
+ // 数値の枠ごとに、いちばん重い注意・中止の小さな印を付ける（理由の一覧は出さない）
+ const mk=k=>{const rs=j.R.filter(r=>r.k===k);if(!rs.length)return '';const l=Math.max(...rs.map(r=>r.l));return `<em class="tag" style="--b:${BG[l]}" title="${esc(rs.map(r=>r.t).join('／'))}">${TAG[l]}</em>`};
+ const tr=j.R.find(r=>r.k==='time');
+ $('verdict').innerHTML=`<div class="vd" style="--vb:${BG[j.lv]}"><span class="big">${WORD[j.lv]}</span><span class="when">${lbl(tm)} ${+tm.slice(11,13)}時台${sel===ni?'（現在）':''}${tr?`<em class="tag tw2">${tr.t}</em>`:''}<br>${esc(st.place)}・高度${st.alt}m・${esc(m.name)}</span></div>
  <div class="wx"><div class="figs">
-  <div><span>風速 ${st.alt}m</span><b>${f1(j.vh)}<small> m/s</small></b></div>
-  <div><span>瞬間風速 ${st.alt}m</span><b>${f1(j.gh)}<small> m/s</small></b></div>
+  <div><span>風速 ${st.alt}m</span><b>${f1(j.vh)}<small> m/s</small></b>${mk('ws')}</div>
+  <div><span>瞬間風速 ${st.alt}m</span><b>${f1(j.gh)}<small> m/s</small></b>${mk('gs')}</div>
   <div><span>風向</span><b style="font-size:18px">${dir16(j.dir)||'—'}</b></div>
-  <div><span>気温</span><b>${f1(j.t)}<small> ℃</small></b></div>
-  <div><span>${j.s>0?'降雪':'降水'}</span><b>${j.s>0?f1(j.s):f1(j.p)}<small> ${j.s>0?'cm/h':'mm/h'}</small></b></div>
-  <div><span>視程</span><b>${j.vis==null?'—':f1(j.vis/1000)}<small> km</small></b></div>
- </div><div class="wxill"><div class="wfig" id="wfig"></div><p class="dcap" id="wcap"></p></div></div>`;
+  <div><span>気温</span><b>${f1(j.t)}<small> ℃</small></b>${mk('tmp')}</div>
+  <div><span>${j.s>0?'降雪':'降水'}</span><b>${j.s>0?f1(j.s):f1(j.p)}<small> ${j.s>0?'cm/h':'mm/h'}</small></b>${mk('pr')}</div>
+  <div><span>視程</span><b>${j.vis==null?'—':f1(j.vis/1000)}<small> km</small></b>${mk('vis')}</div>
+ </div><div class="wxill"><div class="wfig"><div id="wfig"></div><div class="wlbl"><span>天気</span><b id="wcap"></b></div></div></div></div>`;
  drawWx(j);
  // 瞬間 → 自分の高度 → 区切り → 150/100/50m → 地上（行数を固定して、高度を変えても位置が動かないようにする）
  const PH=[150,100,50];
@@ -438,9 +442,8 @@ function render(){
   const dh=dayHours(d),js=[];
   for(let h=dh.sh;h<=dh.eh;h++){const i=H.time.indexOf(`${d}T${String(h).padStart(2,'0')}:00`);if(i>=0)js.push({...all[i],i,h})}
   const n=js.length;
-  const from=Math.max(ni,0),g=ranges(js,from,0,dh),c=ranges(js,from,1,dh);
-  const sum=g.length?`飛行可 ${g.join('・')}`:(c.length?`注意付きで ${c.join('・')}`:(k===0?'この後は飛行に適した時間なし':'日中は飛行に適した時間なし'));
-  return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}<span>${sum}</span><span class="sun">日の出 ${dh.sr}／日の入り ${dh.ss}</span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
+  // 日付の横の要約（飛行可 07:00〜…）は出さない。色の意味は上の凡例で分かる
+  return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}<span class="sun">日の出 ${dh.sr}／日の入り ${dh.ss}</span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
  });
  $('days').innerHTML=dayHtml.slice(0,3).join('')+(dayHtml.length>3?`<section class="farsec"><h2>4日目以降<span>予報の精度が下がるため目安です。</span></h2><div class="fargrid">${dayHtml.slice(3).join('')}</div></section>`:'');
 }
@@ -494,9 +497,9 @@ function openMap(){
    '地図':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:18,attribution:attr}),
    '航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{maxZoom:18,attribution:attr})
   };
-  (base[st.layer]||base['地図']).addTo(map);
+  // 地図は毎回「航空写真」から始める
+  base['航空写真'].addTo(map);
   L.control.layers(base,null,{collapsed:false,position:'topright'}).addTo(map);
-  map.on('baselayerchange',e=>{st.layer=e.name;save()});
   mk=L.circleMarker(c,{radius:9,color:'#fff',weight:3,fillColor:'#e8452c',fillOpacity:1}).addTo(map);
   map.on('click',async e=>{
    const {lat,lng}=e.latlng;mk.setLatLng([lat,lng]);
