@@ -62,6 +62,25 @@ button.go{width:100%;min-height:50px;font-size:17px;letter-spacing:.2em;margin-t
 .figs span{display:block;font-size:13px;color:var(--mut)}
 .figs b{font:800 22px "Red Hat Display",sans-serif;white-space:nowrap}
 .figs small{font-size:13px;color:var(--mut);font-weight:400}
+#verdict{display:flex;flex-direction:column}
+.wx{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.wx .figs{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;align-content:start}
+.wxill{display:flex;flex-direction:column;min-height:170px}
+.wfig{flex:1;position:relative;min-height:140px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.wfig svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:600px){.wx{grid-template-columns:minmax(0,1fr)}.wxill{min-height:0}.wfig{min-height:0;height:150px;flex:none}}
+@keyframes drift{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
+@keyframes rays{to{transform:rotate(360deg)}}
+@keyframes fallR{from{transform:translateY(-22px);opacity:0}20%{opacity:1}80%{opacity:1}to{transform:translateY(22px);opacity:0}}
+@keyframes fallS{from{transform:translate(0,-22px);opacity:0}20%{opacity:1}50%{transform:translate(4px,0)}80%{opacity:1}to{transform:translate(-2px,22px);opacity:0}}
+@keyframes flash{0%,82%,100%{opacity:0}84%,90%{opacity:1}87%{opacity:.3}}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.3}}
+.drift{animation:drift 6s ease-in-out infinite;animation-delay:var(--dl)}
+.rays{animation:rays 18s linear infinite}
+.fallR{animation:fallR var(--d) linear infinite;animation-delay:var(--dl)}
+.fallS{animation:fallS var(--d) linear infinite;animation-delay:var(--dl)}
+.flash{animation:flash 3.2s linear infinite}
+.tw{animation:tw 2.6s ease-in-out infinite;animation-delay:var(--dl)}
 h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
 .prof .r{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.6em;align-items:center;gap:8px;margin:7px 0;font-size:14px}
 .prof .bar{height:18px;background:var(--fld);box-shadow:inset 0 0 0 1px var(--line);border-radius:4px;position:relative;overflow:hidden}
@@ -130,7 +149,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .bob{animation:bob var(--bd) ease-in-out infinite}
 .rotor{transform-box:fill-box;transform-origin:center;animation:spin .14s linear infinite}
 .wob{transform-box:fill-box;transform-origin:center;animation:wob .6s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.streak,.bob,.rotor,.wob{animation:none}}
+@media(prefers-reduced-motion:reduce){.streak,.bob,.rotor,.wob,.drift,.rays,.fallR,.fallS,.tw{animation:none}.flash{animation:none;opacity:1}}
 @media(prefers-reduced-motion:no-preference){.cell{transition:transform .12s}.cell:hover{transform:scaleY(1.08)}}
 </style>
 </head>
@@ -298,7 +317,7 @@ function judge(i){
   else if(b>ss-30)add(1,`日没 ${W.daily.sunset[di].slice(11)} が近い：早めに撤収`);
  }
  if(!R.length)R.push({l:0,t:'基準内です。現地で実測風速を確認してから離陸してください'});
- return {lv,R,vh,gh,v,g10,p,s,t,vis,night,dir:H.wind_direction_10m?.[i]};
+ return {lv,R,vh,gh,v,g10,p,s,t,vis,night,dir:H.wind_direction_10m?.[i],wc:H.weather_code?.[i]};
 }
 
 function nowIdx(){
@@ -354,6 +373,40 @@ function drawDrone(j,m){
  $('dcap').textContent=cap[0];$('dcap').style.color=cap[1];
 }
 
+// 選択中の時刻の天気イラスト（WMO天気コード＋降水・降雪・昼夜から描く）
+function drawWx(j){
+ const c=j.wc??0,nt=j.night;
+ let k=c>=95?'thunder':c>=85?'snow':c>=80?'shower':c>=71?'snow':c>=61?(c===65||c===67?'heavy':'rain'):c>=51?'drizzle':c>=45?'fog':c===3?'overcast':c===2?'partly':c===1?'mostly':'clear';
+ if(j.s>0&&!['snow','thunder'].includes(k))k='snow';
+ else if(j.p>0&&['clear','mostly','partly','overcast','fog'].includes(k))k='drizzle';
+ const LBL={clear:'快晴',mostly:'晴れ',partly:'晴れ時々くもり',overcast:'くもり',fog:'霧',drizzle:'小雨',rain:'雨',heavy:'強い雨',shower:'にわか雨',snow:'雪',thunder:'雷雨'};
+ const wet=['drizzle','rain','heavy','shower','snow','thunder'].includes(k);
+ const sky=nt?'#1d2b4f':k==='clear'||k==='mostly'?'#d3e7fb':k==='partly'||k==='shower'?'#dbe6f2':k==='thunder'?'#c3cad6':'#dde2ea';
+ let s=Math.round((j.t+50)*10)+c;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ const cloud=(x,y,sc,fill,dl)=>`<g class="drift" style="--dl:-${dl}s"><g transform="translate(${x} ${y}) scale(${sc})" fill="${fill}"><circle cx="-22" cy="4" r="14"/><circle cx="0" cy="-7" r="20"/><circle cx="22" cy="3" r="15"/><rect x="-36" y="3" width="72" height="16" rx="8"/></g></g>`;
+ const sun=(x,y,r)=>`<g transform="translate(${x} ${y})"><g class="rays">${Array.from({length:8},(_,i)=>`<rect x="-2" y="${-r-13}" width="4" height="8" rx="2" fill="#f5b400" transform="rotate(${i*45})"/>`).join('')}</g><circle r="${r}" fill="#ffc21a"/></g>`;
+ const moon=(x,y,r)=>`<g transform="translate(${x} ${y})"><circle r="${r}" fill="#f3e3a1"/><circle cx="${r*.45}" cy="${-r*.3}" r="${r*.85}" fill="${sky}"/></g>`;
+ const orb=(x,y,r)=>nt?moon(x,y,r):sun(x,y,r);
+ const stars=nt&&!wet&&k!=='overcast'&&k!=='fog'?Array.from({length:9},()=>`<circle class="tw" style="--dl:-${(rnd()*3).toFixed(2)}s" cx="${(15+rnd()*170).toFixed(0)}" cy="${(12+rnd()*70).toFixed(0)}" r="${(1+rnd()*1.2).toFixed(1)}" fill="#fff"/>`).join(''):'';
+ const cW=nt?'#5a6a92':'#ffffff',cG=nt?'#4a5a80':'#b7c1cf',cD=nt?'#3c4a6e':'#8d99ae';
+ const drops=(n,snow)=>Array.from({length:n},()=>{const x=(52+rnd()*96).toFixed(1),y=(90+rnd()*36).toFixed(1),d=snow?(2.4+rnd()*1.4):(.55+rnd()*.3),dl=(rnd()*3).toFixed(2);
+  return snow?`<circle class="fallS" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" cx="${x}" cy="${y}" r="${(2+rnd()*1.5).toFixed(1)}" fill="#fff" stroke="#7f93b3" stroke-width="1"/>`
+   :`<line class="fallR" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" x1="${x}" y1="${y}" x2="${(+x-3).toFixed(1)}" y2="${(+y+9).toFixed(1)}" stroke="#2f7bf0" stroke-width="2.2" stroke-linecap="round"/>`}).join('');
+ let g='';
+ if(k==='clear')g=orb(100,70,24);
+ else if(k==='mostly')g=orb(88,62,22)+cloud(132,96,.8,cW,1);
+ else if(k==='partly')g=orb(76,54,20)+cloud(118,86,1.15,cW,2);
+ else if(k==='overcast')g=cloud(78,62,1.05,cG,1)+cloud(124,84,1.25,nt?cW:'#cdd5df',3);
+ else if(k==='fog')g=cloud(100,58,1.1,cG,1)+[92,104,116,128].map((y,i)=>`<rect class="drift" style="--dl:-${i}s" x="${30+i%2*14}" y="${y}" width="${130-i%2*20}" height="5" rx="2.5" fill="${nt?'#8a97b8':'#aeb8c6'}" fill-opacity=".75"/>`).join('');
+ else if(k==='shower')g=(nt?'':sun(70,50,18))+drops(10)+cloud(112,72,1.2,cG,2);
+ else if(k==='snow')g=drops(16,1)+cloud(100,64,1.35,nt?cW:'#c5cdd9',1);
+ else if(k==='thunder')g=drops(16)+cloud(100,62,1.4,cD,1)+`<polygon class="flash" points="104,80 90,106 101,106 94,128 116,98 104,98 112,80" fill="#ffd21a"/>`;
+ else g=drops(k==='drizzle'?8:k==='rain'?16:26)+cloud(100,64,1.35,k==='heavy'?cD:cG,1);
+ $('wfig').style.background=sky;
+ $('wfig').innerHTML=`<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="天気：${LBL[k]}">${stars}<g transform="translate(100 75) scale(1.2) translate(-100 -75)">${g}</g></svg>`;
+ $('wcap').textContent=LBL[k]+(nt?'（夜）':'');
+}
+
 function render(){
  if(!W)return;
  if(!MODELS.some(x=>x.id===st.model)){$('verdict').innerHTML=INTRO('機種を選ぶと、ここに判定結果が出ます');return}
@@ -364,14 +417,15 @@ function render(){
  const tm=H.time[sel];
  $('verdict').innerHTML=`<div class="vd"><span class="big" style="--b:${BG[j.lv]}">${WORD[j.lv]}</span><span class="when">${lbl(tm)} ${+tm.slice(11,13)}時台${sel===ni?'（現在）':''}<br>${esc(st.place)}・高度${st.alt}m・${esc(m.name)}</span></div>
  <ul class="reasons">${j.R.map(r=>`<li><span class="tag" style="--b:${BG[r.l]}">${TAG[r.l]}</span>${esc(r.t)}</li>`).join('')}</ul>
- <div class="figs">
+ <div class="wx"><div class="figs">
   <div><span>風速 ${st.alt}m</span><b>${f1(j.vh)}<small> m/s</small></b></div>
   <div><span>瞬間風速 ${st.alt}m</span><b>${f1(j.gh)}<small> m/s</small></b></div>
   <div><span>風向</span><b style="font-size:18px">${dir16(j.dir)||'—'}</b></div>
   <div><span>気温</span><b>${f1(j.t)}<small> ℃</small></b></div>
   <div><span>${j.s>0?'降雪':'降水'}</span><b>${j.s>0?f1(j.s):f1(j.p)}<small> ${j.s>0?'cm/h':'mm/h'}</small></b></div>
   <div><span>視程</span><b>${j.vis==null?'—':f1(j.vis/1000)}<small> km</small></b></div>
- </div>`;
+ </div><div class="wxill"><div class="wfig" id="wfig"></div><p class="dcap" id="wcap"></p></div></div>`;
+ drawWx(j);
  // 瞬間 → 自分の高度 → 区切り → 150/100/50m → 地上（行数を固定して、高度を変えても位置が動かないようにする）
  const PH=[150,100,50];
  const rows=[{h:st.alt,v:j.gh,gust:1},{h:st.alt,v:j.vh,me:1,sep:1}].concat(PH.map(h=>({h,v:windAt(h,j.v)})),[{h:0,v:j.v[0]??0,gnd:1}]);
@@ -392,7 +446,7 @@ function render(){
 }
 
 async function fetchWx(){
- const u=`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&hourly=temperature_2m,precipitation,snowfall,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_speed_180m,wind_gusts_10m,wind_direction_10m&daily=sunrise,sunset&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=7`;
+ const u=`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&hourly=temperature_2m,precipitation,snowfall,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_speed_180m,wind_gusts_10m,wind_direction_10m,weather_code&daily=sunrise,sunset&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=7`;
  say('予報を取得中…');
  const r=await fetch(u);if(!r.ok)throw new Error('予報の取得に失敗しました（'+r.status+'）');
  W=await r.json();sel=-1;render();
