@@ -117,6 +117,16 @@ h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
 .farsec h2{font-size:15px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .farsec h2 span{font-size:13px;font-weight:400;color:var(--mut)}
 .fargrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+/* 日付の右の小さな天気アイコン（日付の文字と同じくらいの大きさ） */
+.dwx{display:inline-block;align-self:center;width:1.6em;height:1.6em;margin:-4px 0 -4px -4px}
+.dwx svg{display:block;width:100%;height:100%;overflow:visible}
+/* 小さい絵では雲の揺れを大きめにして動きが分かるように */
+@keyframes driftM{0%,100%{transform:translateX(-10px)}50%{transform:translateX(10px)}}
+.dwx .drift{animation-name:driftM}
+.sun b{font-weight:400}
+.sunS{display:none}
+/* スマホは日付・天気・日の出入りを1行に収める（日の出入りは短い書き方に） */
+@media(max-width:600px){.sunL{display:none}.sunS{display:inline}.day h3{flex-wrap:nowrap;align-items:center;gap:8px;font-size:17px}.day h3 .sun{font-size:12px;white-space:nowrap}}
 .fardays h3{font-size:14px;margin-bottom:4px}
 .fardays h3 span{font-size:13px}
 .fardays .strip{gap:2px}
@@ -377,22 +387,44 @@ function drawDrone(j,m){
 }
 
 // 選択中の時刻の天気イラスト（WMO天気コード＋降水・降雪・昼夜から描く）
-function drawWx(j){
- const c=j.wc??0,nt=j.night;
+const WXLBL={clear:'快晴',mostly:'晴れ',partly:'晴れ時々くもり',overcast:'くもり',fog:'霧',drizzle:'小雨',rain:'雨',heavy:'強い雨',shower:'にわか雨',snow:'雪',thunder:'雷雨'};
+const WET=['drizzle','rain','heavy','shower','snow','thunder'];
+// WMO天気コード＋降水・降雪 → 絵の種類
+function wxKind(c,p,s){
+ c=c??0;
  let k=c>=95?'thunder':c>=85?'snow':c>=80?'shower':c>=71?'snow':c>=61?(c===65||c===67?'heavy':'rain'):c>=51?'drizzle':c>=45?'fog':c===3?'overcast':c===2?'partly':c===1?'mostly':'clear';
- if(j.s>0&&!['snow','thunder'].includes(k))k='snow';
- else if(j.p>0&&['clear','mostly','partly','overcast','fog'].includes(k))k='drizzle';
- const LBL={clear:'快晴',mostly:'晴れ',partly:'晴れ時々くもり',overcast:'くもり',fog:'霧',drizzle:'小雨',rain:'雨',heavy:'強い雨',shower:'にわか雨',snow:'雪',thunder:'雷雨'};
- const wet=['drizzle','rain','heavy','shower','snow','thunder'].includes(k);
+ if(s>0&&!['snow','thunder'].includes(k))k='snow';
+ else if(p>0&&['clear','mostly','partly','overcast','fog'].includes(k))k='drizzle';
+ return k;
+}
+// その日（日の出〜日の入り）の総合的な天気：雨や雪が昼間の1/4以上（2時間以上）ならその中でいちばん強いもの、そうでなければ一番多い空模様
+function dayKind(ks){
+ if(!ks.length)return 'clear';
+ const n={};ks.forEach(k=>n[k]=(n[k]||0)+1);
+ const wetN=ks.filter(k=>WET.includes(k)).length;
+ if(wetN>=Math.max(2,ks.length/4))return ['thunder','snow','heavy','rain','shower','drizzle'].find(k=>n[k]);
+ const dry=['overcast','fog','partly','mostly','clear'];
+ return dry.reduce((b,k)=>(n[k]||0)>(n[b]||0)?k:b,dry.find(k=>n[k])||'clear');
+}
+function drawWx(j){
+ const c=j.wc??0,nt=j.night,k=wxKind(c,j.p,j.s);
+ $('wfig').innerHTML=wxSvg(k,nt,Math.round((j.t+50)*10)+c);
+ $('wcap').textContent=WXLBL[k]+(nt?'（夜）':'');
+}
+// 天気の絵（mini＝日付の横の小さなアイコン。背景なしで絵の部分だけ切り出す）
+function wxSvg(k,nt,seed,mini){
+ const LBL=WXLBL;
+ const wet=WET.includes(k);
  // 背景は数値の枠と同じ色（--fld）。月の欠けもこの色でくり抜く
  const sky='#f3f5f8';
- let s=Math.round((j.t+50)*10)+c;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ let s=Math.max(1,seed|0);const rnd=()=>(s=s*16807%2147483647)/2147483647;
  const cloud=(x,y,sc,fill,dl)=>`<g class="drift" style="--dl:-${dl}s"><g transform="translate(${x} ${y}) scale(${sc})" fill="${fill}"><circle cx="-22" cy="4" r="14"/><circle cx="0" cy="-7" r="20"/><circle cx="22" cy="3" r="15"/><rect x="-36" y="3" width="72" height="16" rx="8"/></g></g>`;
  const sun=(x,y,r)=>`<g transform="translate(${x} ${y})"><g class="rays">${Array.from({length:8},(_,i)=>`<rect x="-2" y="${-r-13}" width="4" height="8" rx="2" fill="#f5b400" transform="rotate(${i*45})"/>`).join('')}</g><circle r="${r}" fill="#ffc21a"/></g>`;
  const moon=(x,y,r)=>`<g transform="translate(${x} ${y})"><circle r="${r}" fill="#f5c542"/><circle cx="${r*.45}" cy="${-r*.3}" r="${r*.85}" fill="${sky}"/></g>`;
  const orb=(x,y,r)=>nt?moon(x,y,r):sun(x,y,r);
  const stars=nt&&!wet&&k!=='overcast'&&k!=='fog'?Array.from({length:9},()=>`<circle class="tw" style="--dl:-${(rnd()*3).toFixed(2)}s" cx="${(15+rnd()*170).toFixed(0)}" cy="${(12+rnd()*70).toFixed(0)}" r="${(1.2+rnd()*1.2).toFixed(1)}" fill="#f0bd00"/>`).join(''):'';
- const cW=nt?'#5a6a92':'#d6dde8',cG=nt?'#4a5a80':'#b7c1cf',cD=nt?'#3c4a6e':'#8d99ae';
+ // 小さいアイコンは白いカードの上に出るので、雲を濃いめにして形が見えるようにする
+ const cW=nt?'#5a6a92':mini?'#b3bdcc':'#d6dde8',cG=nt?'#4a5a80':mini?'#97a3b6':'#b7c1cf',cD=nt?'#3c4a6e':mini?'#6f7c93':'#8d99ae';
  const drops=(n,snow)=>Array.from({length:n},()=>{const x=(52+rnd()*96).toFixed(1),y=(90+rnd()*36).toFixed(1),d=snow?(2.4+rnd()*1.4):(.55+rnd()*.3),dl=(rnd()*3).toFixed(2);
   return snow?`<circle class="fallS" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" cx="${x}" cy="${y}" r="${(2+rnd()*1.5).toFixed(1)}" fill="#fff" stroke="#7f93b3" stroke-width="1"/>`
    :`<line class="fallR" style="--d:${d.toFixed(2)}s;--dl:-${dl}s" x1="${x}" y1="${y}" x2="${(+x-3).toFixed(1)}" y2="${(+y+9).toFixed(1)}" stroke="#2f7bf0" stroke-width="2.2" stroke-linecap="round"/>`}).join('');
@@ -400,14 +432,14 @@ function drawWx(j){
  if(k==='clear')g=orb(100,70,24);
  else if(k==='mostly')g=orb(88,62,22)+cloud(132,96,.8,cW,1);
  else if(k==='partly')g=orb(76,54,20)+cloud(118,86,1.15,cW,2);
- else if(k==='overcast')g=cloud(78,62,1.05,cG,1)+cloud(124,84,1.25,nt?cW:'#cdd5df',3);
+ else if(k==='overcast')g=cloud(78,62,1.05,cG,1)+cloud(124,84,1.25,nt||mini?cW:'#cdd5df',3);
  else if(k==='fog')g=cloud(100,58,1.1,cG,1)+[92,104,116,128].map((y,i)=>`<rect class="drift" style="--dl:-${i}s" x="${30+i%2*14}" y="${y}" width="${130-i%2*20}" height="5" rx="2.5" fill="${nt?'#8a97b8':'#aeb8c6'}" fill-opacity=".75"/>`).join('');
  else if(k==='shower')g=(nt?'':sun(70,50,18))+drops(10)+cloud(112,72,1.2,cG,2);
- else if(k==='snow')g=drops(16,1)+cloud(100,64,1.35,nt?cW:'#c5cdd9',1);
+ else if(k==='snow')g=drops(16,1)+cloud(100,64,1.35,nt||mini?cW:'#c5cdd9',1);
  else if(k==='thunder')g=drops(16)+cloud(100,62,1.4,cD,1)+`<polygon class="flash" points="104,80 90,106 101,106 94,128 116,98 104,98 112,80" fill="#ffd21a"/>`;
  else g=drops(k==='drizzle'?8:k==='rain'?16:26)+cloud(100,64,1.35,k==='heavy'?cD:cG,1);
- $('wfig').innerHTML=`<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="天気：${LBL[k]}">${stars}<g transform="translate(100 75) scale(1.2) translate(-100 -75)">${g}</g></svg>`;
- $('wcap').textContent=LBL[k]+(nt?'（夜）':'');
+ if(mini)return `<svg viewBox="42 20 118 122" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${g}</svg>`;
+ return `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="天気：${LBL[k]}">${stars}<g transform="translate(100 75) scale(1.2) translate(-100 -75)">${g}</g></svg>`;
 }
 
 function render(){
@@ -443,8 +475,11 @@ function render(){
   const dh=dayHours(d),js=[];
   for(let h=dh.sh;h<=dh.eh;h++){const i=H.time.indexOf(`${d}T${String(h).padStart(2,'0')}:00`);if(i>=0)js.push({...all[i],i,h})}
   const n=js.length;
+  // その日の昼間の天気をまとめた小さなアイコン（日付の右）
+  const dk=dayKind(js.map(x=>wxKind(x.wc,x.p,x.s)));
+  const dwx=`<i class="dwx" title="${WXLBL[dk]}" role="img" aria-label="天気：${WXLBL[dk]}">${wxSvg(dk,false,k*977+31,1)}</i>`;
   // 日付の横の要約（飛行可 07:00〜…）は出さない。色の意味は上の凡例で分かる
-  return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}<span class="sun">日の出 ${dh.sr}／日の入り ${dh.ss}</span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
+  return `<div class="day${k>=3?' fardays':''}"><h3>${lbl(d)}${dwx}<span class="sun"><b class="sunL">日の出 ${dh.sr}／日の入り ${dh.ss}</b><b class="sunS">日の出入 ${dh.sr}〜${dh.ss}</b></span></h3><div class="strip" style="--n:${n}">${js.map(x=>`<button type="button" class="cell${ni>=0&&x.i<ni?' past':''}${x.i===sel?' sel':''}" style="--c:${COL[x.lv]}" data-i="${x.i}" aria-label="${lbl(d)} ${x.h}時 ${WORD[x.lv]} 風速${f1(x.vh)}m/s"></button>`).join('')}</div><div class="ticks" style="--n:${n}">${js.map(x=>`<span>${x.h}<i>時</i></span>`).join('')}</div></div>`;
  });
  $('days').innerHTML=dayHtml.slice(0,3).join('')+(dayHtml.length>3?`<section class="farsec"><h2>4日目以降<span>予報の精度が下がるため目安です。</span></h2><div class="fargrid">${dayHtml.slice(3).join('')}</div></section>`:'');
 }
