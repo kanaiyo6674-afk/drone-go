@@ -120,9 +120,8 @@ h2{font:700 17px "Noto Sans JP",sans-serif;margin:0 0 12px}
 /* 日付の右の小さな天気アイコン（日付の文字と同じくらいの大きさ） */
 .dwx{display:inline-block;align-self:center;width:1.6em;height:1.6em;margin:-4px 0 -4px -4px}
 .dwx svg{display:block;width:100%;height:100%;overflow:visible}
-/* 小さい絵では雲の揺れを大きめにして動きが分かるように */
-@keyframes driftM{0%,100%{transform:translateX(-10px)}50%{transform:translateX(10px)}}
-.dwx .drift{animation-name:driftM}
+/* 日付の横のアイコンは動かさない（スマホでスクロールが重くならないように。動くのは上のメインの天気だけ） */
+.dwx *{animation:none!important}
 .sun b{font-weight:400}
 .sunS{display:none}
 /* スマホは日付・天気・日の出入りを1行に収める（日の出入りは短い書き方に） */
